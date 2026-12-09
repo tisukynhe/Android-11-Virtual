@@ -25,18 +25,18 @@ jobs:
           script: |
             echo "=== Subindo interface web do Android ==="
             docker run -d --name scrcpy-web --net=host shmayro/scrcpy-web:latest
-            
+
             echo "=== Instalando Cloudflare Tunnel ==="
-            wget -q https://github.com
-            chmod +x cloudflared-linux-amd64
-            
+            curl -L --output cloudflared.deb https://github.com
+            sudo dpkg -i cloudflared.deb
+
             echo "=== Gerando link de acesso (aguarde alguns segundos) ==="
-            ./cloudflared-linux-amd64 tunnel --url http://localhost:8000 --logfile tunnel.log &
-            sleep 8
-            
+            cloudflared tunnel --url http://localhost:8000 --logfile tunnel.log &
+            sleep 10
+
             echo "===================================================="
             echo "ABRA ESTE LINK NO NAVEGADOR DO SEU CELULAR:"
             grep -o 'https://[-0-9a-z]*\.trycloudflare\.com' tunnel.log | head -n 1
             echo "===================================================="
-            
+
             sleep 7000
