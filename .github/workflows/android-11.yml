@@ -21,8 +21,15 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_4
+          disable-animations: false
+          disable-spellchecker: false
+          disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
           script: |
+            echo "=== Aguardando sistema estabilizar ==="
+            sleep 15
+            adb shell input keyevent 82 || true
+
             echo "=== Subindo interface web do Android ==="
             docker run -d --name scrcpy-web --net=host shmayro/scrcpy-web:latest
 
