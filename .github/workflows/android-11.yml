@@ -14,13 +14,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Instalar Cloudflare Tunnel
-        run: |
-          sudo mkdir -p --mode=0755 /usr/share/keyrings
-          curl -fsSL https://cloudflare.com | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
-          echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://cloudflare.com any main" | sudo tee /etc/apt/sources.list.d/cloudflared.list
-          sudo apt-get update && sudo apt-get install -y cloudflared
-
       - name: Iniciar Android 11 com Play Store e Tela Web
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -33,13 +26,13 @@ jobs:
             echo "=== Subindo interface web do Android ==="
             docker run -d --name scrcpy-web --net=host shmayro/scrcpy-web:latest
 
-            echo "=== Gerando link de acesso (aguarde alguns segundos) ==="
-            cloudflared tunnel --url http://localhost:8000 --logfile tunnel.log &
+            echo "=== Gerando link de acesso via Docker ==="
+            docker run -d --name tunnel --net=host cloudflare/cloudflared:latest tunnel --url http://localhost:8000
             sleep 10
 
             echo "===================================================="
             echo "ABRA ESTE LINK NO NAVEGADOR DO SEU CELULAR:"
-            grep -o 'https://[-0-9a-z]*\.trycloudflare\.com' tunnel.log | head -n 1
+            docker logs tunnel 2>&1 | grep -o 'https://[-0-9a-z]*\.trycloudflare\.com' | head -n 1
             echo "===================================================="
 
             sleep 7000
