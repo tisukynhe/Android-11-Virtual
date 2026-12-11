@@ -1,4 +1,4 @@
-name: Android 11 Play Store Web
+name: Android 11 Persistente
 
 on:
   workflow_dispatch:
@@ -14,32 +14,55 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Iniciar Android 11 com Play Store e Tela Web
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Restaurar Estado Salvo do Android
+        id: cache-avd
+        uses: actions/cache@v4
         with:
-          api-level: 30
-          target: google_apis_playstore
-          arch: x86_64
-          profile: pixel_4
-          disable-animations: false
-          disable-spellchecker: false
-          disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
-          script: |
-            echo "=== Aguardando sistema estabilizar ==="
-            sleep 15
-            adb shell input keyevent 82 || true
+          path: ~/.android/avd
+          key: android-11-state-${{ github.run_id }}
+          restore-keys: |
+            android-11-state-
 
-            echo "=== Subindo interface web do Android ==="
-            docker run -d --name scrcpy-web --net=host shmayro/scrcpy-web:latest
+      - name: Configurar e Iniciar Android 11
+        run: |
+          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator
 
-            echo "=== Gerando link de acesso via Docker ==="
-            docker run -d --name tunnel --net=host cloudflare/cloudflared:latest tunnel --url http://localhost:8000
-            sleep 25
+          if [ ! -d "$HOME/.android/avd/android11.avd" ]; then
+            echo "=== Primeira execução: baixando imagem Android 11 com Play Store ==="
+            yes | sdkmanager "system-images;android-30;google_apis_playstore;x86_64"
+            echo "no" | avdmanager create avd -n android11 -k "system-images;android-30;google_apis_playstore;x86_64" --force
+            echo "hw.ramSize=4096" >> ~/.android/avd/android11.avd/config.ini
+            echo "vm.heapSize=1024" >> ~/.android/avd/android11.avd/config.ini
+            echo "disk.dataPartition.size=16G" >> ~/.android/avd/android11.avd/config.ini
+            echo "hw.cpu.ncore=4" >> ~/.android/avd/android11.avd/config.ini
+          else
+            echo "=== Estado anterior encontrado! Restaurando apps e logins ==="
+          fi
 
-            echo "===================================================="
-            echo "ABRA ESTE LINK NO NAVEGADOR DO SEU CELULAR:"
-            docker logs tunnel 2>&1 | grep -o 'https://[-0-9a-z]*\.trycloudflare\.com' | head -n 1
-            echo "===================================================="
+          echo "=== Ligando o emulador ==="
+          nohup emulator -avd android11 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim > emulator.log 2>&1 &
 
-            sleep 7000
+          echo "=== Aguardando o Android terminar de ligar ==="
+          adb wait-for-device
+          while [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
+            sleep 3
+          done
+          sleep 10
+          adb shell input keyevent 82 || true
+
+          echo "=== Subindo interface web e Cloudflare Tunnel ==="
+          docker run -d --name scrcpy-web --net=host shmayro/scrcpy-web:latest
+          docker run -d --name tunnel --net=host cloudflare/cloudflared:latest tunnel --url http://localhost:8000
+          sleep 20
+
+          echo "===================================================="
+          echo "ABRA ESTE LINK NO NAVEGADOR DO SEU CELULAR:"
+          docker logs tunnel 2>&1 | grep -o 'https://[-0-9a-z]*\.trycloudflare\.com' | head -n 1
+          echo "===================================================="
+
+          echo "=== VM ativa! Para salvar o estado antes de sair, desligue o Android por dentro da tela ==="
+          while pgrep -f "qemu-system" > /dev/null; do
+            sleep 5
+          done
+          echo "=== Emulador encerrado. Preparando para salvar o estado... ==="
