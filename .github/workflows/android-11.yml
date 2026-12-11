@@ -28,14 +28,16 @@ jobs:
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator
 
+          echo "=== Garantindo imagem do sistema Android 11 ==="
+          yes | sdkmanager "system-images;android-30;google_apis_playstore;x86_64" > /dev/null
+
           if [ ! -d "$HOME/.android/avd/android11.avd" ]; then
-            echo "=== Primeira execução: baixando imagem Android 11 com Play Store ==="
-            yes | sdkmanager "system-images;android-30;google_apis_playstore;x86_64"
-            echo "no" | avdmanager create avd -n android11 -k "system-images;android-30;google_apis_playstore;x86_64" --force
-            echo "hw.ramSize=4096" >> ~/.android/avd/android11.avd/config.ini
-            echo "vm.heapSize=1024" >> ~/.android/avd/android11.avd/config.ini
-            echo "disk.dataPartition.size=16G" >> ~/.android/avd/android11.avd/config.ini
-            echo "hw.cpu.ncore=4" >> ~/.android/avd/android11.avd/config.ini
+            echo "=== Primeira execução: criando dispositivo virtual ==="
+            echo "no" | avdmanager create avd -n android11 -k "system-images;android-30;google_apis_playstore;x86_64" --device "pixel" --force
+            echo "hw.ramSize=4096" >> "$HOME/.android/avd/android11.avd/config.ini"
+            echo "vm.heapSize=1024" >> "$HOME/.android/avd/android11.avd/config.ini"
+            echo "disk.dataPartition.size=16G" >> "$HOME/.android/avd/android11.avd/config.ini"
+            echo "hw.cpu.ncore=4" >> "$HOME/.android/avd/android11.avd/config.ini"
           else
             echo "=== Estado anterior encontrado! Restaurando apps e logins ==="
           fi
